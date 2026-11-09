@@ -27,7 +27,7 @@ func TestHTTPSettings(t *testing.T) {
 			mux := http.NewServeMux()
 			port := startHTTPServer(t, n.NewConn(), mux)
 
-			tlsConf := tlsClientConfigWithoutServerName.Clone()
+			tlsConf := getTLSClientConfig()
 			tlsConf.NextProtos = []string{http3.NextProtoH3}
 			conn, err := quic.Dial(
 				context.Background(),
@@ -110,7 +110,7 @@ func dialAndOpenHTTPDatagramStream(t *testing.T, n *testNetwork, addr string) *h
 	u, err := url.Parse(addr)
 	require.NoError(t, err)
 
-	tlsConf := getTLSClientConfigWithoutServerName()
+	tlsConf := getTLSClientConfig()
 	tlsConf.NextProtos = []string{http3.NextProtoH3}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()

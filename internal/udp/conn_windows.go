@@ -11,7 +11,7 @@ import (
 	"github.com/quic-go/quic-go/internal/utils"
 )
 
-func newConn(c OOBCapablePacketConn, supportsDF bool) (*basicConn, error) {
+func newConn(c OOBCapablePacketConn, supportsDF bool, _ bool) (*basicConn, error) {
 	return &basicConn{PacketConn: c, supportsDF: supportsDF}, nil
 }
 
@@ -62,7 +62,7 @@ func setDF(rawConn syscall.RawConn) (bool, error) {
 	case errDFIPv4 != nil && errDFIPv6 == nil:
 		utils.DefaultLogger.Debugf("Setting DF for IPv6.")
 	case errDFIPv4 != nil && errDFIPv6 != nil:
-		return false, errors.New("setting DF failed for both IPv4 and IPv6")
+		utils.DefaultLogger.Debugf("Setting DF failed for both IPv4 and IPv6.")
 	}
 	return true, nil
 }
@@ -77,4 +77,4 @@ func IsRecvMsgSizeErr(err error) bool {
 	return errors.Is(err, windows.WSAEMSGSIZE)
 }
 
-const desiredBufferSize = 7 << 20 // 7 MiB
+const desiredBufferSize = 8 << 20 // 8 MiB

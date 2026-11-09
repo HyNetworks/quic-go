@@ -2,12 +2,7 @@ package udp
 
 import (
 	"io"
-	"log"
 	"net"
-	"os"
-	"strconv"
-	"strings"
-	"sync"
 	"syscall"
 	"time"
 
@@ -65,36 +60,18 @@ var _ OOBCapablePacketConn = &net.UDPConn{}
 
 // Wrap configures pc for UDP I/O.
 // If pc already implements Conn, it is returned unchanged.
-func Wrap(pc net.PacketConn) (Conn, error) {
+func Wrap(pc net.PacketConn, disableGSO bool) (Conn, error) {
 	// Conn uses internal types, so only packages in this module (e.g. simnet) can implement it.
 	if c, ok := pc.(Conn); ok {
 		return c, nil
 	}
-	if err := setReceiveBuffer(pc); err != nil {
-		if !strings.Contains(err.Error(), "use of closed network connection") {
-			setBufferWarningOnce.Do(func() {
-				if disable, _ := strconv.ParseBool(os.Getenv("QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING")); disable {
-					return
-				}
-				log.Printf("%s. See https://github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes for details.", err)
-			})
-		}
-	}
-	if err := setSendBuffer(pc); err != nil {
-		if !strings.Contains(err.Error(), "use of closed network connection") {
-			setBufferWarningOnce.Do(func() {
-				if disable, _ := strconv.ParseBool(os.Getenv("QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING")); disable {
-					return
-				}
-				log.Printf("%s. See https://github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes for details.", err)
-			})
-		}
-	}
+	_ = setReceiveBuffer(pc)
+	_ = setSendBuffer(pc)
 
 	conn, ok := pc.(interface {
 		SyscallConn() (syscall.RawConn, error)
 	})
-	var supportsDF bool
+	var supportsDF bool = true
 	if ok {
 		rawConn, err := conn.SyscallConn()
 		if err != nil {
@@ -115,7 +92,7 @@ func Wrap(pc net.PacketConn) (Conn, error) {
 		utils.DefaultLogger.Infof("PacketConn is not a net.UDPConn. Disabling optimizations possible on UDP connections.")
 		return &basicConn{PacketConn: pc, supportsDF: supportsDF}, nil
 	}
-	return newConn(c, supportsDF)
+	return newConn(c, supportsDF, disableGSO)
 }
 
 // The basicConn is the most trivial implementation of a rawConn.
@@ -137,6 +114,7 @@ func (c *basicConn) ReadPacket() (Packet, error) {
 	buffer.Data = buffer.Data[:protocol.MaxPacketBufferSize]
 	n, addr, err := c.ReadFrom(buffer.Data)
 	if err != nil {
+		buffer.Release()
 		return Packet{}, err
 	}
 	return Packet{
@@ -158,6 +136,3 @@ func (c *basicConn) WritePacket(b []byte, addr net.Addr, _ []byte, gsoSize uint1
 }
 
 func (c *basicConn) Capabilities() Capabilities { return Capabilities{DF: c.supportsDF} }
-
-// only print warnings about the UDP receive buffer size once
-var setBufferWarningOnce sync.Once

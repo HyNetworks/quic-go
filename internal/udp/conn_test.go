@@ -34,7 +34,7 @@ func listenUDP(t *testing.T, network string, ip net.IP) Conn {
 	t.Cleanup(func() { c.Close() })
 	// fail the test instead of blocking it if a packet is lost
 	require.NoError(t, c.SetReadDeadline(time.Now().Add(5*time.Second)))
-	conn, err := Wrap(c)
+	conn, err := Wrap(c, false)
 	require.NoError(t, err)
 	return conn
 }
@@ -91,13 +91,14 @@ func (c *packetConn) SetWriteBuffer(n int) error {
 
 func TestWrapPacketConn(t *testing.T) {
 	pc := &packetConn{PacketConn: newUDPConnLocalhost(t)}
-	conn, err := Wrap(pc)
+	conn, err := Wrap(pc, false)
 	require.NoError(t, err)
 	require.Equal(t, desiredBufferSize, pc.ReadBuffer)
 	require.Equal(t, desiredBufferSize, pc.WriteBuffer)
-	require.Equal(t, Capabilities{}, conn.Capabilities())
+	// DF is assumed to be set if there is no way to set it
+	require.Equal(t, Capabilities{DF: true}, conn.Capabilities())
 	// a Conn is used as is
-	wrapped, err := Wrap(conn.(net.PacketConn))
+	wrapped, err := Wrap(conn.(net.PacketConn), false)
 	require.NoError(t, err)
 	require.Same(t, conn, wrapped)
 
@@ -113,6 +114,6 @@ var _ syscall.Conn = &faultySyscallConn{}
 func (c *faultySyscallConn) SyscallConn() (syscall.RawConn, error) { return nil, assert.AnError }
 
 func TestWrapSyscallConnError(t *testing.T) {
-	_, err := Wrap(&faultySyscallConn{PacketConn: newUDPConnLocalhost(t)})
+	_, err := Wrap(&faultySyscallConn{PacketConn: newUDPConnLocalhost(t)}, false)
 	require.ErrorIs(t, err, assert.AnError)
 }

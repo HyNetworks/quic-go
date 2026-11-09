@@ -61,7 +61,7 @@ type serverOpts struct {
 
 func newTestServer(t *testing.T, serverOpts *serverOpts) *testServer {
 	t.Helper()
-	c, err := udp.Wrap(newUDPConnLocalhost(t))
+	c, err := udp.Wrap(newUDPConnLocalhost(t), false)
 	require.NoError(t, err)
 	verifySourceAddress := func(net.Addr) bool { return serverOpts.useRetry }
 	config := populateConfig(serverOpts.config)

@@ -109,7 +109,7 @@ func IsGSOError(err error) bool {
 		// which is a hard requirement of UDP_SEGMENT. See:
 		// https://git.kernel.org/pub/scm/docs/man-pages/man-pages.git/tree/man7/udp.7?id=806eabd74910447f21005160e90957bde4db0183#n228
 		// https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/net/ipv4/udp.c?h=v6.2&id=c9c3395d5e3dcc6daee66c6908354d47bf98cb0c#n942
-		return serr.Err == unix.EIO
+		return serr.Err == unix.EIO || serr.Err == unix.EINVAL
 	}
 	return false
 }
@@ -179,7 +179,7 @@ func setDF(rawConn syscall.RawConn) (bool, error) {
 	case errDFIPv4 != nil && errDFIPv6 == nil:
 		utils.DefaultLogger.Debugf("Setting DF for IPv6.")
 	case errDFIPv4 != nil && errDFIPv6 != nil:
-		return false, errors.New("setting DF failed for both IPv4 and IPv6")
+		utils.DefaultLogger.Debugf("Setting DF failed for both IPv4 and IPv6.")
 	}
 	return true, nil
 }
@@ -191,4 +191,4 @@ func IsSendMsgSizeErr(err error) bool {
 
 func IsRecvMsgSizeErr(error) bool { return false }
 
-const desiredBufferSize = 7 << 20 // 7 MiB
+const desiredBufferSize = 8 << 20 // 8 MiB

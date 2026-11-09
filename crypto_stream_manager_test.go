@@ -22,7 +22,7 @@ func TestCryptoStreamManager(t *testing.T) {
 }
 
 func testCryptoStreamManager(t *testing.T, encLevel protocol.EncryptionLevel) {
-	csm := newCryptoStreamManager(protocol.PerspectiveClient)
+	csm := newCryptoStreamManager(protocol.PerspectiveClient, false)
 
 	require.NoError(t, csm.HandleCryptoFrame(&wire.CryptoFrame{Data: []byte("foo")}, encLevel))
 	require.NoError(t, csm.HandleCryptoFrame(&wire.CryptoFrame{Data: []byte("bar"), Offset: 3}, encLevel))
@@ -38,7 +38,7 @@ func testCryptoStreamManager(t *testing.T, encLevel protocol.EncryptionLevel) {
 }
 
 func TestCryptoStreamManagerInvalidEncryptionLevel(t *testing.T) {
-	csm := newCryptoStreamManager(protocol.PerspectiveClient)
+	csm := newCryptoStreamManager(protocol.PerspectiveClient, false)
 	require.ErrorContains(t,
 		csm.HandleCryptoFrame(&wire.CryptoFrame{}, protocol.Encryption0RTT),
 		"received CRYPTO frame with unexpected encryption level",
@@ -55,7 +55,7 @@ func TestCryptoStreamManagerFinishEncryptionLevel(t *testing.T) {
 }
 
 func testCryptoStreamManagerFinishEncryptionLevel(t *testing.T, encLevel protocol.EncryptionLevel) {
-	csm := newCryptoStreamManager(protocol.PerspectiveClient)
+	csm := newCryptoStreamManager(protocol.PerspectiveClient, false)
 
 	require.NoError(t, csm.HandleCryptoFrame(&wire.CryptoFrame{Data: []byte("foo")}, encLevel))
 	require.ErrorContains(t, csm.Finish(encLevel), "encryption level changed, but crypto stream has more data to read")
@@ -65,7 +65,7 @@ func testCryptoStreamManagerFinishEncryptionLevel(t *testing.T, encLevel protoco
 }
 
 func TestCryptoStreamManagerDrop(t *testing.T) {
-	csm := newCryptoStreamManager(protocol.PerspectiveServer)
+	csm := newCryptoStreamManager(protocol.PerspectiveServer, false)
 	for _, encLevel := range []protocol.EncryptionLevel{protocol.EncryptionInitial, protocol.EncryptionHandshake} {
 		require.NoError(t, csm.Write(encLevel, []byte("foobar")))
 		require.True(t, csm.HasData(encLevel))

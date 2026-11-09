@@ -14,9 +14,9 @@ type cryptoStreamManager struct {
 	oneRTTStream    *cryptoStream
 }
 
-func newCryptoStreamManager(perspective protocol.Perspective) *cryptoStreamManager {
+func newCryptoStreamManager(perspective protocol.Perspective, chromeParrot bool) *cryptoStreamManager {
 	return &cryptoStreamManager{
-		initialStream:   newInitialCryptoStream(perspective == protocol.PerspectiveClient),
+		initialStream:   newInitialCryptoStream(perspective == protocol.PerspectiveClient, chromeParrot),
 		handshakeStream: newCryptoStream(),
 		oneRTTStream:    newCryptoStream(),
 	}
@@ -89,6 +89,20 @@ func (m *cryptoStreamManager) HasData(encLevel protocol.EncryptionLevel) bool {
 		return m.handshakeStream != nil && m.handshakeStream.HasData()
 	case protocol.Encryption1RTT:
 		return m.oneRTTStream.HasData()
+	default:
+		return false
+	}
+}
+
+// HasRetransmissions reports whether lost Initial or Handshake CRYPTO frames are
+// waiting to be sent again. It returns false for dropped encryption levels.
+func (m *cryptoStreamManager) HasRetransmissions(encLevel protocol.EncryptionLevel) bool {
+	//nolint:exhaustive // Only used while packing Initial and Handshake packets.
+	switch encLevel {
+	case protocol.EncryptionInitial:
+		return m.initialStream != nil && m.initialStream.HasRetransmissions()
+	case protocol.EncryptionHandshake:
+		return m.handshakeStream != nil && m.handshakeStream.HasRetransmissions()
 	default:
 		return false
 	}
