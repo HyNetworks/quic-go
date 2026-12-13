@@ -112,6 +112,25 @@ func TestCryptoStreamWrite(t *testing.T) {
 	require.False(t, str.HasData())
 }
 
+func TestInitialCryptoStreamOffsetAfterSplitClientHello(t *testing.T) {
+	str := newInitialCryptoStream(true, true)
+	_, err := str.Write([]byte("headmiddletail"))
+	require.NoError(t, err)
+
+	tail := str.PopCryptoFrameTail(4)
+	require.Equal(t, &wire.CryptoFrame{Offset: 10, Data: []byte("tail")}, tail)
+	head := str.PopCryptoFrame(expectedCryptoFrameLen(0) + 4)
+	require.Equal(t, &wire.CryptoFrame{Data: []byte("head")}, head)
+	middle := str.PopCryptoFrame(protocol.MaxByteCount)
+	require.Equal(t, &wire.CryptoFrame{Offset: 4, Data: []byte("middle")}, middle)
+	require.False(t, str.HasData())
+
+	// A HelloRetryRequest triggers a second ClientHello on the same stream.
+	_, err = str.Write([]byte("retry"))
+	require.NoError(t, err)
+	require.Equal(t, &wire.CryptoFrame{Offset: 14, Data: []byte("retry")}, str.PopCryptoFrame(protocol.MaxByteCount))
+}
+
 func TestInitialCryptoStreamServer(t *testing.T) {
 	str := newInitialCryptoStream(false, false)
 	_, err := str.Write([]byte("foobar"))
