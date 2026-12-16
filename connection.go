@@ -1329,13 +1329,13 @@ func (c *Conn) handleShortHeaderPacket(
 			return true, err
 		}
 	}
+
+	if !checkPath {
+		return true, nil
+	}
 	if c.config.DisablePathManager {
 		// for hysteria2 port hopping, direct change remote address without connection migration logic
 		c.conn.ChangeRemoteAddr(p.remoteAddr, p.info)
-		return true, nil
-	}
-
-	if !checkPath {
 		return true, nil
 	}
 	destConnID, frames, shouldSwitchPath := c.pathManager.HandlePacket(p.remoteAddr, p.rcvTime, pathChallenge, isNonProbing)
