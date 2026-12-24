@@ -3,7 +3,7 @@ package congestion
 import (
 	"time"
 
-	"github.com/quic-go/quic-go/internal/protocol"
+	"github.com/apernet/quic-go/internal/protocol"
 )
 
 // Note(pwestin): the magic clamping numbers come from the original code in
@@ -103,7 +103,7 @@ func (s *hybridSlowStart) OnPacketAcked(ackedPacketNumber protocol.PacketNumber)
 
 // Restart the slow start phase.
 // Unused for now, but needed once we detect persistent congestion:
-// https://github.com/quic-go/quic-go/issues/1691
+// https://github.com/apernet/quic-go/issues/1691
 func (s *hybridSlowStart) Restart() {
 	s.started = false
 	s.hystartFound = false

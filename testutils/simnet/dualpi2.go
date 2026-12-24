@@ -3,7 +3,7 @@ package simnet
 import (
 	"time"
 
-	"github.com/quic-go/quic-go/internal/protocol"
+	"github.com/apernet/quic-go/internal/protocol"
 )
 
 // DualPI2 parameters, from RFC 9332, Figure 2

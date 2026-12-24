@@ -6,7 +6,7 @@
 
 
 [![Documentation](https://img.shields.io/badge/docs-quic--go.net-red?style=flat)](https://quic-go.net/docs/)
-[![PkgGoDev](https://pkg.go.dev/badge/github.com/quic-go/quic-go)](https://pkg.go.dev/github.com/quic-go/quic-go)
+[![PkgGoDev](https://pkg.go.dev/badge/github.com/apernet/quic-go)](https://pkg.go.dev/github.com/apernet/quic-go)
 [![Code Coverage](https://img.shields.io/codecov/c/github/quic-go/quic-go/master.svg?style=flat-square)](https://codecov.io/gh/quic-go/quic-go/)
 [![Fuzzing Status](https://oss-fuzz-build-logs.storage.googleapis.com/badges/quic-go.svg)](https://introspector.oss-fuzz.com/project-profile?project=quic-go)
 
@@ -79,7 +79,7 @@ We only accept pull requests for:
 * **Trivial bug fixes:** a small fix for a single bug, with a test.
 * **Changes a maintainer asked for:** on an issue, before you started working on it.
 
-Reviewing a change often takes more time than writing it. For everything else, including new features, API changes, performance improvements, refactors and bug fixes that aren't trivial, please open an [issue](https://github.com/quic-go/quic-go/issues/new) instead. Tell us how you use quic-go and what problem you're trying to solve. If we decide to address it, we'll most likely implement it ourselves.
+Reviewing a change often takes more time than writing it. For everything else, including new features, API changes, performance improvements, refactors and bug fixes that aren't trivial, please open an [issue](https://github.com/apernet/quic-go/issues/new) instead. Tell us how you use quic-go and what problem you're trying to solve. If we decide to address it, we'll most likely implement it ourselves.
 
 Pull requests that don't fall into one of these categories will be closed without review. All contributions must follow our [AI usage policy](AI-POLICY.md).
 
@@ -97,4 +97,4 @@ We are very grateful to the following organizations for supporting quic-go with 
 
 ## License
 
-The code is licensed under the MIT license. The logo and brand assets are excluded from the MIT license. See [assets/LICENSE.md](https://github.com/quic-go/quic-go/tree/master/assets/LICENSE.md) for the full usage policy and details.
+The code is licensed under the MIT license. The logo and brand assets are excluded from the MIT license. See [assets/LICENSE.md](https://github.com/apernet/quic-go/tree/master/assets/LICENSE.md) for the full usage policy and details.

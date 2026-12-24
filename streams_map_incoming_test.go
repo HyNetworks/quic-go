@@ -7,9 +7,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/quic-go/quic-go/internal/protocol"
-	"github.com/quic-go/quic-go/internal/qerr"
-	"github.com/quic-go/quic-go/internal/wire"
+	"github.com/apernet/quic-go/internal/protocol"
+	"github.com/apernet/quic-go/internal/qerr"
+	"github.com/apernet/quic-go/internal/wire"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -153,7 +153,7 @@ func TestStreamsMapIncomingAcceptingStreams(t *testing.T) {
 	})
 }
 
-// Regression test for https://github.com/quic-go/quic-go/pull/6457.
+// Regression test for https://github.com/apernet/quic-go/pull/6457.
 // The race is only hit occasionally. Run with -race -count=1000 to reproduce it.
 func TestStreamsMapIncomingConcurrentAcceptStream(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
