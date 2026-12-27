@@ -109,9 +109,9 @@ func (s *baseCryptoStream) PopCryptoFrame(maxLen protocol.ByteCount) *wire.Crypt
 
 // PopCryptoFrameTail takes dataLen bytes from the end of what is queued rather
 // than the start, so a packet can carry the last part of the ClientHello while
-// the middle is still pending. The write offset is unchanged, so later calls to
-// PopCryptoFrame continue from the front.
-func (s *baseCryptoStream) PopCryptoFrameTail(dataLen protocol.ByteCount) *wire.CryptoFrame {
+// the middle is still pending. If data remains, the write offset is unchanged,
+// so later calls to PopCryptoFrame continue from the front.
+func (s *initialCryptoStream) PopCryptoFrameTail(dataLen protocol.ByteCount) *wire.CryptoFrame {
 	if dataLen <= 0 || dataLen > protocol.ByteCount(len(s.writeBuf)) {
 		return nil
 	}
@@ -120,8 +120,19 @@ func (s *baseCryptoStream) PopCryptoFrameTail(dataLen protocol.ByteCount) *wire.
 		Offset: s.writeOffset + n,
 		Data:   s.writeBuf[n:],
 	}
-	s.writeBuf = s.writeBuf[:n]
+	s.writeBuf = s.writeBuf[:n:n]
+	s.sentTailLen += dataLen
+	s.skipSentTail()
 	return f
+}
+
+// Once the middle is sent, a second ClientHello after a HelloRetryRequest
+// must start past the tail we already sent.
+func (s *initialCryptoStream) skipSentTail() {
+	if len(s.writeBuf) == 0 {
+		s.writeOffset += s.sentTailLen
+		s.sentTailLen = 0
+	}
 }
 
 type cryptoStream struct {
@@ -135,6 +146,8 @@ type clientHelloCut struct {
 
 type initialCryptoStream struct {
 	baseCryptoStream
+
+	sentTailLen protocol.ByteCount
 
 	scramble bool
 	end      protocol.ByteCount
@@ -215,7 +228,9 @@ func (s *initialCryptoStream) Write(p []byte) (int, error) {
 
 func (s *initialCryptoStream) PopCryptoFrame(maxLen protocol.ByteCount) *wire.CryptoFrame {
 	if !s.scramble {
-		return s.baseCryptoStream.PopCryptoFrame(maxLen)
+		f := s.baseCryptoStream.PopCryptoFrame(maxLen)
+		s.skipSentTail()
+		return f
 	}
 
 	// send out the skipped parts
