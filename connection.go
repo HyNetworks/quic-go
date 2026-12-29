@@ -470,7 +470,7 @@ var newClientConnection = func(
 		s.rttStats,
 		&s.connStats,
 		false, // has no effect
-		s.conn.capabilities().ECN,
+		s.conn.capabilities().ECN && !s.config.ChromeParrot, // Chrome doesn't mark its packets
 		s.config.CongestionControl,
 		s.receivedPacketHandler.IgnorePacketsBelow,
 		s.perspective,

@@ -12,9 +12,13 @@ import (
 	"math/big"
 	"net"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/apernet/quic-go"
+	"github.com/apernet/quic-go/internal/protocol"
+	"github.com/apernet/quic-go/testutils/simnet"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -194,4 +198,74 @@ func TestChromeParrotRejectsUnsupportedTLSConfig(t *testing.T) {
 		clientConf, getQuicConfig(&quic.Config{ChromeParrot: true}))
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "VerifyConnection is not supported")
+}
+
+// ecnCountingRouter counts the packets sent by the client, by ECN codepoint.
+type ecnCountingRouter struct {
+	simnet.PerfectRouter
+
+	client net.Addr
+	counts [protocol.ECNCE + 1]int
+}
+
+var _ simnet.Router = &ecnCountingRouter{}
+
+func (r *ecnCountingRouter) SendPacket(p simnet.Packet) error {
+	if p.From.String() == r.client.String() {
+		r.counts[p.ECN]++
+	}
+	return r.PerfectRouter.SendPacket(p)
+}
+
+// TestChromeParrotSendsNoECNMarks checks that a Chrome-parroting client leaves
+// its packets unmarked, as Chrome does. The plain client is the control: it shows
+// that this test sees marks when they are sent.
+func TestChromeParrotSendsNoECNMarks(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		parrot bool
+	}{
+		{name: "chrome parrot", parrot: true},
+		{name: "plain", parrot: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				router := &ecnCountingRouter{}
+				clientPacketConn, serverPacketConn, closeFn := newSimnetLinkWithRouter(t, 10*time.Millisecond, router)
+				defer closeFn(t)
+				router.client = clientPacketConn.LocalAddr()
+
+				serverConf, clientConf := chromeCompatibleTLSConfigs(t)
+				ln, err := quic.Listen(serverPacketConn, serverConf, getQuicConfig(nil))
+				require.NoError(t, err)
+				defer ln.Close()
+
+				conn, err := quic.Dial(context.Background(), clientPacketConn, ln.Addr(),
+					clientConf, getQuicConfig(&quic.Config{ChromeParrot: tc.parrot}))
+				require.NoError(t, err)
+				defer conn.CloseWithError(0, "")
+				sconn, err := ln.Accept(context.Background())
+				require.NoError(t, err)
+				defer sconn.CloseWithError(0, "")
+
+				str, err := conn.OpenStream()
+				require.NoError(t, err)
+				_, err = str.Write(PRData)
+				require.NoError(t, err)
+				require.NoError(t, str.Close())
+				sstr, err := sconn.AcceptStream(context.Background())
+				require.NoError(t, err)
+				data, err := io.ReadAll(sstr)
+				require.NoError(t, err)
+				require.Equal(t, PRData, data)
+
+				marked := router.counts[protocol.ECT0] + router.counts[protocol.ECT1] + router.counts[protocol.ECNCE]
+				if tc.parrot {
+					require.Zero(t, marked)
+				} else {
+					require.NotZero(t, marked)
+				}
+			})
+		})
+	}
 }
