@@ -81,6 +81,14 @@ const MaxAckDelay = 25 * time.Millisecond
 // number of ack-eliciting packets received before sending an ACK
 const packetsBeforeAck = 2
 
+// ACK decimation of Chrome, see quic_received_packet_manager.cc
+const (
+	packetsBeforeDecimation    = 100
+	packetsBeforeDecimatedAck  = 10
+	decimatedAckDelayRTTFactor = 4
+	packetsAfterMissing        = 4 // that are acknowledged at once
+)
+
 // The appDataReceivedPacketTracker tracks packets received in the Application Data packet number space.
 // It waits until at least 2 packets were received before queueing an ACK, or until the max_ack_delay was reached.
 type appDataReceivedPacketTracker struct {
@@ -95,6 +103,8 @@ type appDataReceivedPacketTracker struct {
 
 	ackElicitingPacketsReceivedSinceLastAck int
 	ackAlarm                                monotime.Time
+
+	decimate *utils.RTTStats // if set, ACKs are decimated like Chrome does
 
 	logger utils.Logger
 }
@@ -126,12 +136,22 @@ func (h *appDataReceivedPacketTracker) ReceivedPacket(pn protocol.PacketNumber, 
 	}
 	if !h.ackQueued {
 		// No ACK queued, but we'll need to acknowledge the packet after max_ack_delay.
-		h.ackAlarm = rcvTime.Add(MaxAckDelay)
+		delay := MaxAckDelay
+		if h.decimates() {
+			delay = max(min(delay, h.decimate.MinRTT()/decimatedAckDelayRTTFactor), protocol.TimerGranularity)
+		}
+		if alarm := rcvTime.Add(delay); h.ackAlarm.IsZero() || alarm.Before(h.ackAlarm) {
+			h.ackAlarm = alarm
+		}
 		if h.logger.Debug() {
-			h.logger.Debugf("\tSetting ACK timer to max ack delay: %s", MaxAckDelay)
+			h.logger.Debugf("\tSetting ACK timer to: %s", delay)
 		}
 	}
 	return nil
+}
+
+func (h *appDataReceivedPacketTracker) decimates() bool {
+	return h.decimate != nil && h.largestObserved >= packetsBeforeDecimation
 }
 
 // IgnoreBelow sets a lower limit for acknowledging packets.
@@ -166,6 +186,9 @@ func (h *appDataReceivedPacketTracker) hasNewMissingPackets() bool {
 	if highestMissing == protocol.InvalidPacketNumber {
 		return false
 	}
+	if h.decimates() {
+		return h.largestObserved-highestMissing <= packetsAfterMissing
+	}
 	if highestMissing < h.lastAck.LargestAcked() {
 		// the packet was already reported missing in the last ACK
 		return false
@@ -185,9 +208,13 @@ func (h *appDataReceivedPacketTracker) shouldQueueACK(pn protocol.PacketNumber, 
 	}
 
 	// send an ACK every 2 ack-eliciting packets
-	if h.ackElicitingPacketsReceivedSinceLastAck >= packetsBeforeAck {
+	threshold := packetsBeforeAck
+	if h.decimates() {
+		threshold = packetsBeforeDecimatedAck
+	}
+	if h.ackElicitingPacketsReceivedSinceLastAck >= threshold {
 		if h.logger.Debug() {
-			h.logger.Debugf("\tQueueing ACK because packet %d packets were received after the last ACK (using initial threshold: %d).", h.ackElicitingPacketsReceivedSinceLastAck, packetsBeforeAck)
+			h.logger.Debugf("\tQueueing ACK because packet %d packets were received after the last ACK (using initial threshold: %d).", h.ackElicitingPacketsReceivedSinceLastAck, threshold)
 		}
 		return true
 	}

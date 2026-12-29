@@ -26,6 +26,11 @@ func NewReceivedPacketHandler(logger utils.Logger) *ReceivedPacketHandler {
 	}
 }
 
+// DecimateAcks makes the handler send ACKs as rarely as Chrome.
+func (h *ReceivedPacketHandler) DecimateAcks(rttStats *utils.RTTStats) {
+	h.appDataPackets.decimate = rttStats
+}
+
 func (h *ReceivedPacketHandler) ReceivedPacket(
 	pn protocol.PacketNumber,
 	ecn protocol.ECN,

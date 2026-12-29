@@ -84,6 +84,26 @@ func TestAppDataReceivedPacketTrackerAckEverySecondPacket(t *testing.T) {
 	}
 }
 
+func TestAppDataReceivedPacketTrackerDecimateAcks(t *testing.T) {
+	tr := newAppDataReceivedPacketTracker(utils.DefaultLogger)
+	tr.decimate = utils.NewRTTStats()
+	tr.decimate.UpdateRTT(40*time.Millisecond, 0)
+
+	var acked []protocol.PacketNumber
+	now := monotime.Now()
+	for p := protocol.PacketNumber(90); p <= 150; p++ {
+		if p == 135 {
+			continue // lost
+		}
+		require.NoError(t, tr.ReceivedPacket(p, protocol.ECNNon, now, true))
+		if ack := tr.GetAckFrame(now, true); ack != nil {
+			acked = append(acked, p)
+		}
+	}
+	require.Equal(t, []protocol.PacketNumber{91, 93, 95, 97, 99, 109, 119, 129, 136, 137, 138, 139, 149}, acked)
+	require.Equal(t, now.Add(10*time.Millisecond), tr.GetAlarmTimeout())
+}
+
 func TestAppDataReceivedPacketTrackerAlarmTimeout(t *testing.T) {
 	tr := newAppDataReceivedPacketTracker(utils.DefaultLogger)
 
